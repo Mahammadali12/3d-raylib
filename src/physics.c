@@ -1,4 +1,5 @@
 #include "physics.h"
+#include "collision.h"
 #include <stdio.h>
 #include <math.h>
 #include <raymath.h>
@@ -37,11 +38,11 @@ static void Body_Step(Body *b, float dt)
 
 void Physics_ApplyImpulse(Body *body, Vector3 impulse)
 {
-    // if(body->mass > 0.0f) //Safeguard for division by zero
-    // {
-    //     float inverseMass = 1/body->mass;
-    //     body->velocity = Vector3Add(body->velocity,Vector3Scale(body->force,inverseMass));
-    // }
+    if(body->mass > 0.0f) //Safeguard for division by zero
+    {
+        float inverseMass = 1/body->mass;
+        body->velocity = Vector3Add(body->velocity,Vector3Scale(body->force,inverseMass));
+    }
 }
 
 
@@ -114,5 +115,6 @@ void Physics_Step(World *world, float dt)
         if(world->bodies[i].invMass != 0)
         Body_Step(&world->bodies[i], dt);
     }
+    Collision_Overlap(world->bodies[0],world->bodies[1]);
     
 }

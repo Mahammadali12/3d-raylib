@@ -36,20 +36,20 @@ void App_Update(App *app, float dt)
 
     FlyCamera_Update(&app->cam, &app->input, dt);
     
-    // if(app->input.kickUp)
-    // {
-    //     Vector3 impulse = {0,5.0f,0};
-    //     Physics_ApplyImpulse(&app->world.cube,impulse);
-    //     printf("F button pressed | process time: %.3f s\n", GetTime());
-    // }
+    if(app->input.kickUp)
+    {
+        Vector3 impulse = {0,5.0f,0};
+        Physics_ApplyImpulse(&app->world.bodies[0],impulse);
+        printf("F button pressed | process time: %.3f s\n", GetTime());
+    }
 
-    // if(app->input.pushX)
-    // {
-    //     Vector3 impulse = {5.0f*app->input.pushX,0,0};
-    //     Physics_ApplyImpulse(&app->world.cube,impulse);
-    //     printf("PushX button pressed | process time: %.3f s\n", GetTime());
+    if(app->input.pushX)
+    {
+        Vector3 impulse = {5.0f*app->input.pushX,0,0};
+        Physics_ApplyImpulse(&app->world.bodies[0],impulse);
+        printf("PushX button pressed | process time: %.3f s\n", GetTime());
 
-    // }
+    }
 
     // if(app->input.pushZ)
     // {
@@ -72,6 +72,7 @@ void App_Update(App *app, float dt)
 
         Physics_Step(&app->world, PHYSICS_STEP);
         app->physicsAccumulator -= PHYSICS_STEP;
+        
     }
 
 

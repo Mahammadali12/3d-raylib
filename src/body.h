@@ -7,7 +7,7 @@
 typedef struct Body {
     Vector3 position;    // center of the cube, meters
     Vector3 velocity;    // meters per second
-    Vector3 halfExtents;  // Distnace from center to the each axis
+    Vector3 halfExtents;  // Distance from center to the each axis
     float   restitution; // 0 = no bounce, 1 = perfectly elastic
     float   mass;
     bool    grounded;
