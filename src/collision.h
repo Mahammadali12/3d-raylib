@@ -21,8 +21,9 @@ typedef struct {
     int contactCount;
 } CollisionManifold;
 
-CollisionManifold Collision_Overlap(Body a,Body b);
-bool Collision_Resolve(Body a,Body b);
-
+CollisionManifold Collision_Overlap(Body *a,Body *b);
+void Collision_Resolve(const CollisionManifold *manifold);
+Vector3 Collision_Normal(float p_x,float p_y,float p_z);
+float Collision_MinPenetration (float p_x,float p_y,float p_z);
 
 #endif

@@ -114,7 +114,23 @@ void Physics_Step(World *world, float dt)
     {
         if(world->bodies[i].invMass != 0)
         Body_Step(&world->bodies[i], dt);
+
     }
-    Collision_Overlap(world->bodies[0],world->bodies[1]);
+
+    for (int i = 0; i < world->count; i++)
+    {
+        for (int j = 0; j < world->count; j++)
+        {
+            if(i != j)
+            {
+                CollisionManifold manifold = Collision_Overlap(&world->bodies[i], &world->bodies[j]);
+        
+                if (manifold.contactCount > 0) {
+                    Collision_Resolve(&manifold);
+                }
+            }
+            
+        }        
+    }
     
 }

@@ -38,14 +38,14 @@ void App_Update(App *app, float dt)
     
     if(app->input.kickUp)
     {
-        Vector3 impulse = {0,5.0f,0};
+        Vector3 impulse = {0,0.5f,0};
         Physics_ApplyImpulse(&app->world.bodies[0],impulse);
         printf("F button pressed | process time: %.3f s\n", GetTime());
     }
 
     if(app->input.pushX)
     {
-        Vector3 impulse = {5.0f*app->input.pushX,0,0};
+        Vector3 impulse = {0.5f*app->input.pushX,0,0};
         Physics_ApplyImpulse(&app->world.bodies[0],impulse);
         printf("PushX button pressed | process time: %.3f s\n", GetTime());
 
