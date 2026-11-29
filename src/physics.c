@@ -40,8 +40,7 @@ void Physics_ApplyImpulse(Body *body, Vector3 impulse)
 {
     if(body->mass > 0.0f) //Safeguard for division by zero
     {
-        float inverseMass = 1/body->mass;
-        body->velocity = Vector3Add(body->velocity,Vector3Scale(body->force,inverseMass));
+        body->velocity = Vector3Add(body->velocity,Vector3Scale(impulse,body->invMass));
     }
 }
 
@@ -119,7 +118,7 @@ void Physics_Step(World *world, float dt)
 
     for (int i = 0; i < world->count; i++)
     {
-        for (int j = 0; j < world->count; j++)
+        for (int j = i+1; j < world->count; j++)
         {
             if(i != j)
             {

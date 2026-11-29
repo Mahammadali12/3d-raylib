@@ -12,7 +12,7 @@ typedef struct Body {
     float   mass;
     bool    grounded;
     Vector3 force;
-    int     invMass; // 0 means immoveable (static) object
+    float     invMass; // 0 means immoveable (static) object
 } Body;
 
 #endif

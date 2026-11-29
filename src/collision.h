@@ -6,6 +6,8 @@
 
 #define CORRECTION_PERCENTAGE 0.8
 #define POSITIONAL_SLOP 0.01
+#define RESTITUTION_VELOCITY_THRESHOLD 0.5
+#define RESTITUTION_COEFFICIENT 0.8
 
 typedef struct {
     Vector3 normal;       // Direction from A to B

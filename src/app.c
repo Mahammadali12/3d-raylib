@@ -36,20 +36,20 @@ void App_Update(App *app, float dt)
 
     FlyCamera_Update(&app->cam, &app->input, dt);
     
-    if(app->input.kickUp)
-    {
-        Vector3 impulse = {0,0.5f,0};
-        Physics_ApplyImpulse(&app->world.bodies[0],impulse);
-        printf("F button pressed | process time: %.3f s\n", GetTime());
-    }
+    // if(app->input.kickUp)
+    // {
+    //     Vector3 impulse = {0,0.5f,0};
+    //     Physics_ApplyImpulse(&app->world.bodies[0],impulse);
+    //     printf("F button pressed | process time: %.3f s\n", GetTime());
+    // }
 
-    if(app->input.pushX)
-    {
-        Vector3 impulse = {0.5f*app->input.pushX,0,0};
-        Physics_ApplyImpulse(&app->world.bodies[0],impulse);
-        printf("PushX button pressed | process time: %.3f s\n", GetTime());
+    // if(app->input.pushX)
+    // {
+    //     Vector3 impulse = {100.5f*app->input.pushX,0,0};
+    //     Physics_ApplyImpulse(&app->world.bodies[0],impulse);
+    //     printf("PushX button pressed | process time: %.3f s\n", GetTime());
 
-    }
+    // }
 
     // if(app->input.pushZ)
     // {
@@ -64,7 +64,7 @@ void App_Update(App *app, float dt)
 
 
     Vector3 pushDirection = (Vector3){app->input.pushX/magnitude,app->input.kickUp/magnitude,app->input.pushZ/magnitude};
-    app->world.bodies[0].force = Vector3Scale(pushDirection,15);
+    app->world.bodies[0].force = Vector3Scale(pushDirection,1500);
 
     // Fixed-timestep physics: consume real time in constant-size steps.
     app->physicsAccumulator += Clamp(dt, 0.0f, MAX_FRAME_TIME);

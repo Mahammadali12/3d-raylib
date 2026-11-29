@@ -64,6 +64,21 @@ void Collision_Resolve(const CollisionManifold *manifold)
 
         manifold->b->position = Vector3Add(manifold->b->position,
             Vector3Scale(manifold->contacts[i].normal,correction_magnitude*b.invMass));
+
+        Vector3 relative_velocity = Vector3Subtract(b.velocity,a.velocity);
+        float normalVelocity = Vector3DotProduct(relative_velocity,manifold->contacts[0].normal);
+
+        if (normalVelocity > 0) //Objects are moving away from each other, no need for impulse
+            return;
+
+        float restitution = fabsf(normalVelocity) < RESTITUTION_VELOCITY_THRESHOLD
+          ? 0 : RESTITUTION_COEFFICIENT;
+
+        float impulseMagnitude = -(1+ restitution)*normalVelocity/(a.invMass+b.invMass);
+        Vector3 impulse = Vector3Scale(manifold->contacts[0].normal,impulseMagnitude);
+
+        manifold->a->velocity = Vector3Subtract(manifold->a->velocity,Vector3Scale(impulse,a.invMass));
+        manifold->b->velocity = Vector3Add(manifold->b->velocity,Vector3Scale(impulse,b.invMass));
     }
 }
 
