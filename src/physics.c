@@ -19,21 +19,21 @@ static void Body_Step(Body *b, float dt)
     b->position = Vector3Add(b->position, Vector3Scale(b->velocity, dt));
 
     // Ground plane: test the bottom face, not the center.
-    float bottom = b->position.y - b->halfExtents.y;
-    if (bottom < GROUND_Y) {
-        b->position.y = GROUND_Y + b->halfExtents.y; // push out of the ground
-        b->grounded = true;
+    // float bottom = b->position.y - b->halfExtents.y;
+    // if (bottom < GROUND_Y) {
+    //     b->position.y = GROUND_Y + b->halfExtents.y; // push out of the ground
+    //     b->grounded = true;
 
-        if (b->velocity.y < 0.0f) {
-            b->velocity.y = -b->velocity.y * b->restitution;
+    //     if (b->velocity.y < 0.0f) {
+    //         b->velocity.y = -b->velocity.y * b->restitution;
 
-            // Rest threshold: without this, gravity re-feeds a micro-bounce forever.
-            if (fabsf(b->velocity.y) < PHYSICS_REST_EPS)
-                b->velocity.y = 0.0f;
-        }
-    } else {
-        b->grounded = false;
-    }
+    //         // Rest threshold: without this, gravity re-feeds a micro-bounce forever.
+    //         if (fabsf(b->velocity.y) < PHYSICS_REST_EPS)
+    //             b->velocity.y = 0.0f;
+    //     }
+    // } else {
+    //     b->grounded = false;
+    // }
 }
 
 void Physics_ApplyImpulse(Body *body, Vector3 impulse)

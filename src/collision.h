@@ -12,6 +12,9 @@ typedef struct {
     Vector3 normal;       // Direction from A to B
     float penetration;    // Minimum translation distance
     Vector3 contactPoint; // Representative point in the overlap region
+
+    Vector3 accumulatedNormalImpulse;
+    Vector3 accumulatedTangentImpulse;
 } Contact;
 
 typedef struct {
