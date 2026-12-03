@@ -127,6 +127,38 @@ static void test_resolve_separating(void)
     NEAR("v2 unchanged", b.velocity.x,  2.0f, 1e-4f);
 }
 
+static void test_tangent_friction(void)
+{
+    printf("\n[resolve: tangent friction impulse]\n");
+    Body a = make_body(0.0f, 10.0f, 0.0f, 4.0f, 1.0f, E);
+    Body b = make_body(1.5f, 10.0f, 0.0f, 0.0f, 1.0f, E);
+    a.velocity.y = 2.0f;
+    CollisionManifold m = Collision_Overlap(&a, &b);
+    Collision_Resolve(&m);
+
+    NEAR("normal response remains active with tangential velocity", a.velocity.x, 0.4f, 1e-3f);
+    NEAR("friction reduces relative tangent speed", a.velocity.y, 1.0f, 1e-3f);
+    NEAR("friction impulse is accumulated", m.contacts[0].accumulatedTangentImpulse, -1.0f, 1e-3f);
+}
+
+static void test_global_iterative_solver(void)
+{
+    printf("\n[world: global iterative solve across three bodies]\n");
+    world_reset();
+    W.bodies[0] = make_body(0.0f, 10.0f, 0.0f, 4.0f, 1.0f, 0.0f);
+    W.bodies[1] = make_body(1.5f, 10.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    W.bodies[2] = make_body(3.0f, 10.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    W.count = 3;
+
+    Physics_Step(&W, 0.0f);
+
+    NEAR("total momentum is conserved", W.bodies[0].velocity.x + W.bodies[1].velocity.x +
+         W.bodies[2].velocity.x, 4.0f, 1e-4f);
+    NEAR("first body converges to shared speed", W.bodies[0].velocity.x, 4.0f / 3.0f, 0.01f);
+    NEAR("middle body converges to shared speed", W.bodies[1].velocity.x, 4.0f / 3.0f, 0.01f);
+    NEAR("last body converges to shared speed", W.bodies[2].velocity.x, 4.0f / 3.0f, 0.01f);
+}
+
 static void test_static_cases(void)
 {
     printf("\n[static bodies]\n");
@@ -250,6 +282,8 @@ int main(void)
     test_detection();
     test_resolve_approaching();
     test_resolve_separating();
+    test_tangent_friction();
+    test_global_iterative_solver();
     test_static_cases();
     test_restitution_table();
     test_ground_friction();

@@ -2,9 +2,12 @@
 #include "collision.h"
 #include <stdio.h>
 #include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <raymath.h>
 
 #define GROUND_Y 0.0f
+#define SOLVER_ITERATIONS 8
 
 static void Body_Step(Body *b, float dt)
 {
@@ -109,6 +112,9 @@ void Physics_ApplyDrag(Body *body, float dt)
 
 void Physics_Step(World *world, float dt)
 {
+    if (world == NULL)
+        return;
+
     for (int i = 0; i < world->count; i++)
     {
         if(world->bodies[i].invMass != 0)
@@ -116,45 +122,55 @@ void Physics_Step(World *world, float dt)
 
     }
 
+    CollisionManifold *manifolds = NULL;
+    size_t manifold_count = 0;
+    size_t manifold_capacity = 0;
+
     for (int i = 0; i < world->count; i++)
     {
         for (int j = i+1; j < world->count; j++)
         {
-            if(i != j)
+            CollisionManifold manifold =
+                Collision_Overlap(&world->bodies[i], &world->bodies[j]);
+
+            if (manifold.contactCount > 0)
             {
-                CollisionManifold manifold = Collision_Overlap(&world->bodies[i], &world->bodies[j]);
-        
-                if (manifold.contactCount > 0) {
-                    Collision_Resolve(&manifold);
-                }
-                for (int i = 0; i < 8; i++)
+                if (manifold_count == manifold_capacity)
                 {
-                    Vector3 normal_impulse = Vector3Scale(manifold.contacts[0].normal,manifold.contacts[0].accumulatedNormalImpulse);
-                    Vector3 tangent_impulse = Vector3Scale(manifold.contacts[0].normal,manifold.contacts[0].accumulatedNormalImpulse);
+                    if (manifold_capacity > SIZE_MAX / 2 / sizeof *manifolds)
+                    {
+                        fprintf(stderr, "Physics_Step: collision manifold capacity overflow\n");
+                        free(manifolds);
+                        return;
+                    }
 
-                    manifold.a->velocity = Vector3Subtract(
-                        manifold.a->velocity,
-                        Vector3Scale(normal_impulse, manifold.a->invMass));
-
-
-                    manifold.a->velocity = Vector3Subtract(
-                        manifold.a->velocity,
-                        Vector3Scale(tangent_impulse, manifold.a->invMass));
-
-                    manifold.b->velocity = Vector3Add(
-                        manifold.b->velocity,
-                        Vector3Scale(normal_impulse, manifold.b->invMass));
-
-                    manifold.b->velocity = Vector3Add(
-                        manifold.b->velocity,
-                        Vector3Scale(tangent_impulse, manifold.b->invMass));  
+                    const size_t new_capacity = manifold_capacity == 0
+                        ? 16
+                        : manifold_capacity * 2;
+                    CollisionManifold *resized =
+                        realloc(manifolds, new_capacity * sizeof *manifolds);
+                    if (resized == NULL)
+                    {
+                        fprintf(stderr, "Physics_Step: unable to allocate collision manifolds\n");
+                        free(manifolds);
+                        return;
+                    }
+                    manifolds = resized;
+                    manifold_capacity = new_capacity;
                 }
-                manifold.contacts[0].accumulatedNormalImpulse = 0;
-                manifold.contacts[0].accumulatedTangentImpulse = 0;
-                
+                manifolds[manifold_count++] = manifold;
             }
-            
-        }        
+        }
     }
-    
+
+    for (size_t i = 0; i < manifold_count; i++)
+        Collision_CorrectPosition(&manifolds[i]);
+
+    for (int iteration = 0; iteration < SOLVER_ITERATIONS; iteration++)
+    {
+        for (size_t i = 0; i < manifold_count; i++)
+            Collision_Solve(&manifolds[i]);
+    }
+
+    free(manifolds);
 }
