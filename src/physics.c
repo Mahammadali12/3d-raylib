@@ -12,7 +12,7 @@ static void Body_Step(Body *b, float dt)
     b->velocity = Vector3Add(b->velocity,Vector3Scale(b->force,dt/b->mass));
 
     
-    Physics_ApplyFriction(b,dt);
+    // Physics_ApplyFriction(b,dt);
     Physics_ApplyDrag(b,dt);
 
     //Integration
@@ -51,42 +51,42 @@ void Physics_ApplyGravity(Body *body, float dt)
     body->velocity.y -= PHYSICS_GRAVITY * dt;
 }
 
-void Physics_ApplyFriction(Body *body, float dt)
-{
-    if (body->grounded)
-    {
+// void Physics_ApplyFriction(Body *body, float dt)
+// {
+//     if (body->grounded)
+//     {
 
-        float frictionMagnitude = FRICTION_COEFFICIENT * body->mass * PHYSICS_GRAVITY;   //mu * m * g
+//         float frictionMagnitude = FRICTION_COEFFICIENT * body->mass * PHYSICS_GRAVITY;   //mu * m * g
 
-        float vx = body->velocity.x;
-        float vz = body->velocity.z;
-        float speed = sqrt(vx*vx + vz*vz);
-        if (speed < PHYSICS_EPSILON)
-        {
-            return;
-        } 
+//         float vx = body->velocity.x;
+//         float vz = body->velocity.z;
+//         float speed = sqrt(vx*vx + vz*vz);
+//         if (speed < PHYSICS_EPSILON)
+//         {
+//             return;
+//         } 
 
-        Vector3 direction = Vector3Scale((Vector3){vx,0.0f,vz},1/speed);
-        Vector3 inverseDirection = Vector3Scale(direction,-1.0f);
+//         Vector3 direction = Vector3Scale((Vector3){vx,0.0f,vz},1/speed);
+//         Vector3 inverseDirection = Vector3Scale(direction,-1.0f);
 
-        Vector3 friction = Vector3Scale(inverseDirection,frictionMagnitude); // in Newtons
-        // friction is added as acceleration (F/m) 
+//         Vector3 friction = Vector3Scale(inverseDirection,frictionMagnitude); // in Newtons
+//         // friction is added as acceleration (F/m) 
 
         
-        if (FRICTION_COEFFICIENT * PHYSICS_GRAVITY * dt > speed)
-        {
-            body->velocity.x = 0;
-            body->velocity.z = 0;
-        }else 
-        {
-            body->velocity = Vector3Add(body->velocity,Vector3Scale(friction,dt/body->mass));
-            // body->velocity.x += friction.x * dt / body->mass;
-            // body->velocity.z += friction.z * dt / body->mass;
-        }
+//         if (FRICTION_COEFFICIENT * PHYSICS_GRAVITY * dt > speed)
+//         {
+//             body->velocity.x = 0;
+//             body->velocity.z = 0;
+//         }else 
+//         {
+//             body->velocity = Vector3Add(body->velocity,Vector3Scale(friction,dt/body->mass));
+//             // body->velocity.x += friction.x * dt / body->mass;
+//             // body->velocity.z += friction.z * dt / body->mass;
+//         }
 
 
-    }
-}
+//     }
+// }
 
 void Physics_ApplyDrag(Body *body, float dt)
 {
@@ -127,6 +127,31 @@ void Physics_Step(World *world, float dt)
                 if (manifold.contactCount > 0) {
                     Collision_Resolve(&manifold);
                 }
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 normal_impulse = Vector3Scale(manifold.contacts[0].normal,manifold.contacts[0].accumulatedNormalImpulse);
+                    Vector3 tangent_impulse = Vector3Scale(manifold.contacts[0].normal,manifold.contacts[0].accumulatedNormalImpulse);
+
+                    manifold.a->velocity = Vector3Subtract(
+                        manifold.a->velocity,
+                        Vector3Scale(normal_impulse, manifold.a->invMass));
+
+
+                    manifold.a->velocity = Vector3Subtract(
+                        manifold.a->velocity,
+                        Vector3Scale(tangent_impulse, manifold.a->invMass));
+
+                    manifold.b->velocity = Vector3Add(
+                        manifold.b->velocity,
+                        Vector3Scale(normal_impulse, manifold.b->invMass));
+
+                    manifold.b->velocity = Vector3Add(
+                        manifold.b->velocity,
+                        Vector3Scale(tangent_impulse, manifold.b->invMass));  
+                }
+                manifold.contacts[0].accumulatedNormalImpulse = 0;
+                manifold.contacts[0].accumulatedTangentImpulse = 0;
+                
             }
             
         }        

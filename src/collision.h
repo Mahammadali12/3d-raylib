@@ -13,8 +13,8 @@ typedef struct {
     float penetration;    // Minimum translation distance
     Vector3 contactPoint; // Representative point in the overlap region
 
-    Vector3 accumulatedNormalImpulse;
-    Vector3 accumulatedTangentImpulse;
+    float accumulatedNormalImpulse;
+    float accumulatedTangentImpulse;
 } Contact;
 
 typedef struct {
@@ -28,6 +28,6 @@ typedef struct {
 } CollisionManifold;
 
 CollisionManifold Collision_Overlap(Body *a, Body *b);
-void Collision_Resolve(const CollisionManifold *manifold);
+void Collision_Resolve( CollisionManifold *manifold);
 
 #endif

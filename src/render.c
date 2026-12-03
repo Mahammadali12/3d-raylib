@@ -22,9 +22,14 @@ void Render_DrawObjects(const World *world)
     for (int i = 0; i < world->count; i++)
     {
         const Body *body = &world->bodies[i];
-        float size = body->halfExtents.x * 2.0f;
+        float x = body->halfExtents.x * 2.0f;
+        float y = body->halfExtents.y * 2.0f;
+        float z = body->halfExtents.z * 2.0f;
 
-        DrawCube(body->position, size, size, size, RED);
-        DrawCubeWires(body->position, size, size, size, MAROON);
+        if(i==2) //Render plane(floor) white
+        DrawCube(body->position, x, y, z, WHITE);
+        else
+        DrawCube(body->position, x, y, z, RED);
+        DrawCubeWires(body->position, x, y, z, BLACK);
     }
 }

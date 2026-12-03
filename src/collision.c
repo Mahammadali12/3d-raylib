@@ -1,4 +1,5 @@
 #include "collision.h"
+#include "physics.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -73,7 +74,7 @@ CollisionManifold Collision_Overlap(Body *a, Body *b)
     return manifold;
 }
 
-void Collision_Resolve(const CollisionManifold *manifold)
+void Collision_Resolve( CollisionManifold *manifold)
 {
     if (manifold == NULL ||
         manifold->a == NULL ||
@@ -115,25 +116,53 @@ void Collision_Resolve(const CollisionManifold *manifold)
     if (velocity_along_normal >= 0.0f)
         return;
 
+    const Vector3 normal_relative_velocity = Vector3Scale(contact->normal,velocity_along_normal);
+
+    const Vector3 tangentinal_relative_velocity = Vector3Subtract(
+        relative_velocity,
+        normal_relative_velocity
+    );
+
+    if(Vector3Length(tangentinal_relative_velocity) < 0.0000001)
+        return;
+
+    const Vector3 tangent_direction = Vector3Normalize(tangentinal_relative_velocity);
+
+    
+
+
     // Use the less-bouncy material property of the two bodies.
     float restitution = fminf(a->restitution, b->restitution);
     restitution = fminf(fmaxf(restitution, 0.0f), 1.0f);
+
 
     // Suppress tiny bounces to reduce jitter near resting contact.
     if (fabsf(velocity_along_normal) < RESTITUTION_VELOCITY_THRESHOLD)
         restitution = 0.0f;
 
-    const float impulse_magnitude =
+    const float normal_impulse_magnitude =
         -(1.0f + restitution) * velocity_along_normal / inverse_mass_sum;
 
-    const Vector3 impulse =
-        Vector3Scale(contact->normal, impulse_magnitude);
+    float tangentinal_impulse_magnitude =
+        -Vector3DotProduct(relative_velocity,tangent_direction) / inverse_mass_sum;
 
-    a->velocity = Vector3Subtract(
-        a->velocity,
-        Vector3Scale(impulse, a->invMass));
+    if(fabsf(tangentinal_impulse_magnitude) > FRICTION_COEFFICIENT*normal_impulse_magnitude)
+        tangentinal_impulse_magnitude = FRICTION_COEFFICIENT*normal_impulse_magnitude;
 
-    b->velocity = Vector3Add(
-        b->velocity,
-        Vector3Scale(impulse, b->invMass));
+    manifold->contacts[0].accumulatedNormalImpulse += normal_impulse_magnitude; 
+    manifold->contacts[0].accumulatedTangentImpulse += tangentinal_impulse_magnitude;
+
+    // const float impulse_magnitude =
+    //     -(1.0f + restitution) * velocity_along_normal / inverse_mass_sum;
+
+    // const Vector3 impulse =
+    //     Vector3Scale(contact->normal, impulse_magnitude);
+
+    // a->velocity = Vector3Subtract(
+    //     a->velocity,
+    //     Vector3Scale(impulse, a->invMass));
+
+    // b->velocity = Vector3Add(
+    //     b->velocity,
+    //     Vector3Scale(impulse, b->invMass));
 }
