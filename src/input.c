@@ -12,4 +12,9 @@ void Input_Poll(Input *in)
 
     in->pushX = (float)(IsKeyDown(KEY_I) - IsKeyDown(KEY_K));
     in->pushZ = (float)(IsKeyDown(KEY_L) - IsKeyDown(KEY_J));
+
+
+    in->rotateX = (float)(IsKeyDown(KEY_DOWN) - IsKeyDown(KEY_UP));
+    in->rotateZ = (float)(IsKeyDown(KEY_Q) - IsKeyDown(KEY_E));
+    in->rotateY = (float)(IsKeyDown(KEY_RIGHT) - IsKeyDown(KEY_LEFT));
 }

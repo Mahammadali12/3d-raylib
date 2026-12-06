@@ -36,35 +36,22 @@ void App_Update(App *app, float dt)
 
     FlyCamera_Update(&app->cam, &app->input, dt);
     
-    // if(app->input.kickUp)
-    // {
-    //     Vector3 impulse = {0,0.5f,0};
-    //     Physics_ApplyImpulse(&app->world.bodies[0],impulse);
-    //     printf("F button pressed | process time: %.3f s\n", GetTime());
-    // }
-
-    // if(app->input.pushX)
-    // {
-    //     Vector3 impulse = {100.5f*app->input.pushX,0,0};
-    //     Physics_ApplyImpulse(&app->world.bodies[0],impulse);
-    //     printf("PushX button pressed | process time: %.3f s\n", GetTime());
-
-    // }
-
-    // if(app->input.pushZ)
-    // {
-    //     Vector3 impulse = {0,0,5.0f*app->input.pushZ};
-    //     Physics_ApplyImpulse(&app->world.cube,impulse);
-    //     printf(" pushZ button pressed | process time: %.3f s\n", GetTime());
-
-    // }
     float magnitude =   sqrt(app->input.pushX*app->input.pushX + 
                             app->input.kickUp*app->input.kickUp +
                             app->input.pushZ*app->input.pushZ) + PHYSICS_EPSILON; //To avoid division by zero
 
+    float rotateMagnitude =   sqrt(app->input.rotateX*app->input.rotateX + 
+                            app->input.rotateY*app->input.rotateY +
+                            app->input.rotateZ*app->input.rotateZ) + PHYSICS_EPSILON; //To avoid division by zero
+
 
     Vector3 pushDirection = (Vector3){app->input.pushX/magnitude,app->input.kickUp/magnitude,app->input.pushZ/magnitude};
+    Vector3 rotateDirection = (Vector3){app->input.rotateX/rotateMagnitude,app->input.rotateY/rotateMagnitude,app->input.rotateZ/rotateMagnitude};
+
+    Quaternion rotate_quaternion = QuaternionFromMatrix(MatrixRotateXYZ(Vector3Scale(rotateDirection,rotateMagnitude/10)));
     app->world.bodies[0].force = Vector3Scale(pushDirection,1500);
+    
+    app->world.bodies[0].quaternion = QuaternionMultiply(app->world.bodies[0].quaternion,rotate_quaternion);
 
     // Fixed-timestep physics: consume real time in constant-size steps.
     app->physicsAccumulator += Clamp(dt, 0.0f, MAX_FRAME_TIME);

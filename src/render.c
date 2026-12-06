@@ -37,11 +37,12 @@ void Render_DrawObjects(const World *world)
         {
             rlPushMatrix();
             
+                rlTranslatef(body->position.x, body->position.y, body->position.z);
                 // printf("quarterion: %d %d %d %d\n",body->quaternion.w,body->quaternion.x,body->quaternion.y,body->quaternion.z);
                 Matrix rotationMatrix = QuaternionToMatrix(body->quaternion);
                 rlMultMatrixf(MatrixToFloat(rotationMatrix));
-                DrawCube(body->position, x, y, z, RED);
-                DrawCubeWires(body->position, x, y, z, BLACK);
+                DrawCube((Vector3){0}, x, y, z, RED);
+                DrawCubeWires((Vector3){0}, x, y, z, BLACK);
             rlPopMatrix();
         }
 

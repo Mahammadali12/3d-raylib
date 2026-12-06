@@ -13,8 +13,28 @@ static void Body_Step(Body *b, float dt)
     Physics_ApplyGravity(b,dt);
     b->velocity = Vector3Add(b->velocity,Vector3Scale(b->force,dt/b->mass));
 
+    // 1. Transform local inverse inertia into world space using current orientation
+    Matrix R = QuaternionToMatrix(b->quaternion);
+    Matrix RT = MatrixTranspose(R);
+
+    Matrix invInertiaLocal = {
+        b->invInertia.x, 0, 0, 0,
+        0, b->invInertia.y, 0, 0,
+        0, 0, b->invInertia.z, 0,
+        0, 0, 0, 1
+    };
+
+        // I_world^-1 = R * I_local^-1 * R^T
+    Matrix invInertiaWorld = MatrixMultiply(MatrixMultiply(R, invInertiaLocal), RT);
+
+    // 2. Calculate angular acceleration (alpha = I_world^-1 * torque) and update angularVelocity
+    Vector3 angularAccel = Vector3Transform(b->torque, invInertiaWorld);
+    b->angularVelocity = Vector3Add(b->angularVelocity, Vector3Scale(angularAccel, dt));
+
+
+    // b->angularVelocity = Vector3Add(b->angularVelocity,(Vector3){0.9f,0.9f,0.9f});
     // printf("angularVel %d %d %d\n",b->angularVelocity.x,b->angularVelocity.y,b->angularVelocity.z);
-    b->angularVelocity = Vector3Add(b->angularVelocity,Vector3Scale(b->torque,b->invInertia.x*dt));
+    // b->angularVelocity = Vector3Add(b->angularVelocity,Vector3Scale(b->torque,b->invInertia.x*dt));
     // printf("angularVel %f %f %f\n",b->angularVelocity.x,b->angularVelocity.y,b->angularVelocity.z);
 
     

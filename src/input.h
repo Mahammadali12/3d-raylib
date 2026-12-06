@@ -13,6 +13,10 @@ typedef struct Input {
     bool   kickUp;        //    0 | 1 
     float   pushX;        //    0 | 1 
     float   pushZ;        //    0 | 1 
+
+    float rotateX;
+    float rotateY;
+    float rotateZ;
 } Input;
 
 

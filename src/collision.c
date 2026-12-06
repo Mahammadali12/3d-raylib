@@ -1,12 +1,83 @@
 #include "collision.h"
 #include "physics.h"
-
+#include "debug_print.h"
 #include <math.h>
 #include <stddef.h>
 #include <raymath.h>
+#include <stdio.h>
 
+int i;
 CollisionManifold Collision_Overlap(Body *a, Body *b)
 {
+    // float theta = PI/4;
+
+    // Matrix rotationMatrix = MatrixRotateXYZ((Vector3){0.0f,theta,0.0f});
+    // Matrix noRotationMatrix = MatrixRotateXYZ((Vector3){0.0f,0.0f,0.0f});
+
+    // Matrix rotationMatrix = QuaternionToMatrix(a->quaternion);
+    
+    // Matrix qA_Matrix = QuaternionToMatrix(a->quaternion);
+    // Matrix qB_Matrix = QuaternionToMatrix(b->quaternion);
+    Matrix rotatedA = QuaternionToMatrix(a->quaternion);
+    Matrix rotatedB = QuaternionToMatrix(b->quaternion);
+
+    // Matrix rotatedB = MatrixMultiply(rotationMatrix,qB_Matrix);
+    // Matrix rotatedA = MatrixMultiply(noRotationMatrix,qA_Matrix);
+
+
+    // Debug_PrintMatrix("Matrix_B",rotatedB);
+    // Debug_PrintMatrix("Matrix_A",rotatedA);
+    // Debug_PrintMatrix("Matrix_B",rotatedB);
+
+    //center-to-center vector
+    Vector3 t = Vector3Subtract(b->position,a->position);
+
+    Vector3 A_x = (Vector3){rotatedA.m0,rotatedA.m4,rotatedA.m8};
+    Vector3 A_y = (Vector3){rotatedA.m1,rotatedA.m5,rotatedA.m9};
+    Vector3 A_z = (Vector3){rotatedA.m2,rotatedA.m6,rotatedA.m10};
+
+
+    Vector3 B_x = (Vector3){rotatedB.m0,rotatedB.m4,rotatedB.m8};
+    Vector3 B_y = (Vector3){rotatedB.m1,rotatedB.m5,rotatedB.m9};
+    Vector3 B_z = (Vector3){rotatedB.m2,rotatedB.m6,rotatedB.m10};
+
+
+    //Test 1: L = A_x = (1,0,0)
+    Vector3 L = (Vector3){1.0f,0.0f,0.0f};
+
+    float radius_A_X = a->halfExtents.x*fabsf(Vector3DotProduct(A_x,L));
+    float radius_A_Y = a->halfExtents.y*fabsf(Vector3DotProduct(A_y,L));
+    float radius_A_Z = a->halfExtents.z*fabsf(Vector3DotProduct(A_z,L));
+    
+    float radius_A = radius_A_X + radius_A_Y + radius_A_Z;
+
+    float radius_B_X = b->halfExtents.x*fabsf(Vector3DotProduct(B_x,L));
+    float radius_B_Y = b->halfExtents.y*fabsf(Vector3DotProduct(B_y,L));
+    float radius_B_Z = b->halfExtents.z*fabsf(Vector3DotProduct(B_z,L));
+    
+    float radius_B = radius_B_X + radius_B_Y + radius_B_Z;
+
+    
+
+    if (t.x < radius_A + radius_B && a->invMass != 0 && b->invMass != 0)
+    {
+        printf("r_A %f\n",radius_A);
+        printf("r_B %f\n",radius_B);
+
+        Debug_PrintVector3("A",a->position);
+        Debug_PrintVector3("B",b->position);
+        Debug_PrintVector3("T",t);
+        // printf("%f\n",t.x);
+        printf("Sen esseksen %d\n",i++);   
+    }
+    
+    
+
+
+
+
+
+
     CollisionManifold manifold = {0};
     manifold.a = a;
     manifold.b = b;
