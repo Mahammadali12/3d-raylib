@@ -1,5 +1,9 @@
 #include "render.h"
+#include "rlgl.h"
+#include <raymath.h>
+#include <stdio.h>
 
+int k;
 void Render_Frame(const FlyCamera *cam, const World *world)
 {
 
@@ -19,6 +23,7 @@ void Render_Frame(const FlyCamera *cam, const World *world)
 
 void Render_DrawObjects(const World *world)
 {
+
     for (int i = 0; i < world->count; i++)
     {
         const Body *body = &world->bodies[i];
@@ -29,7 +34,17 @@ void Render_DrawObjects(const World *world)
         if(i==2) //Render plane(floor) white
         DrawCube(body->position, x, y, z, WHITE);
         else
-        DrawCube(body->position, x, y, z, RED);
-        DrawCubeWires(body->position, x, y, z, BLACK);
+        {
+            rlPushMatrix();
+            
+                // printf("quarterion: %d %d %d %d\n",body->quaternion.w,body->quaternion.x,body->quaternion.y,body->quaternion.z);
+                Matrix rotationMatrix = QuaternionToMatrix(body->quaternion);
+                rlMultMatrixf(MatrixToFloat(rotationMatrix));
+                DrawCube(body->position, x, y, z, RED);
+                DrawCubeWires(body->position, x, y, z, BLACK);
+            rlPopMatrix();
+        }
+
+        
     }
 }

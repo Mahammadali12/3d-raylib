@@ -8,18 +8,32 @@
 
 #define GROUND_Y 0.0f
 #define SOLVER_ITERATIONS 8
-
 static void Body_Step(Body *b, float dt)
 {
     Physics_ApplyGravity(b,dt);
     b->velocity = Vector3Add(b->velocity,Vector3Scale(b->force,dt/b->mass));
 
+    // printf("angularVel %d %d %d\n",b->angularVelocity.x,b->angularVelocity.y,b->angularVelocity.z);
+    b->angularVelocity = Vector3Add(b->angularVelocity,Vector3Scale(b->torque,b->invInertia.x*dt));
+    // printf("angularVel %f %f %f\n",b->angularVelocity.x,b->angularVelocity.y,b->angularVelocity.z);
+
     
-    // Physics_ApplyFriction(b,dt);
     Physics_ApplyDrag(b,dt);
 
     //Integration
     b->position = Vector3Add(b->position, Vector3Scale(b->velocity, dt));
+
+    // AngularIntegration 
+    Quaternion w_q = (Quaternion){b->angularVelocity.x,b->angularVelocity.y,b->angularVelocity.z,0};
+    Quaternion q_prime = QuaternionScale(QuaternionMultiply(w_q,b->quaternion),0.5);
+    // printf("w_q %f %f %f %f\n",w_q.w,w_q.x,w_q.y,w_q.z);
+    // printf("w_q %f %f %f %f\n",q_prime.w,q_prime.x,q_prime.y,q_prime.z);
+    
+    b->quaternion = QuaternionNormalize(QuaternionAdd(b->quaternion,QuaternionScale(q_prime,dt)));
+
+    // printf(" quarterion %f %f %f %f\n",b->quaternion.w,b->quaternion.x,b->quaternion.y,b->quaternion.z);
+    
+    
 }
 
 void Physics_ApplyImpulse(Body *body, Vector3 impulse)
@@ -109,7 +123,7 @@ void Physics_Step(World *world, float dt)
             }
         }
     }
-
+    // printf("angularVel %d %d %d\n",world->bodies[0].angularVelocity.x,world->bodies[0].angularVelocity.y,world->bodies[0].angularVelocity.z);
     for (size_t i = 0; i < manifold_count; i++)
         Collision_CorrectPosition(&manifolds[i]);
 
