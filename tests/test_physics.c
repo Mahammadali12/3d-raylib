@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
+#include <raymath.h>
 #include "physics.h"
 #include "collision.h"
 
@@ -39,6 +40,11 @@ static int g_checks = 0, g_fails = 0;
 // The e used by the "approaching" tests. 0.8 matches the global
 // RESTITUTION_COEFFICIENT in collision.h today.
 #define E 0.8f
+#define STACK_TEST_STEPS 1200
+#define STACK_MAX_POSITION_DRIFT 0.05f
+#define STACK_MAX_HORIZONTAL_DRIFT 0.01f
+#define STACK_MAX_FINAL_SPEED 0.05f
+#define STACK_PENETRATION_TOLERANCE 0.01f
 
 static Body make_body(float x, float y, float z, float vx, float mass, float restitution)
 {
@@ -157,6 +163,86 @@ static void test_global_iterative_solver(void)
     NEAR("first body converges to shared speed", W.bodies[0].velocity.x, 4.0f / 3.0f, 0.01f);
     NEAR("middle body converges to shared speed", W.bodies[1].velocity.x, 4.0f / 3.0f, 0.01f);
     NEAR("last body converges to shared speed", W.bodies[2].velocity.x, 4.0f / 3.0f, 0.01f);
+}
+
+static void test_three_cube_stack_stability(void)
+{
+    printf("\n[stability: three-cube stack over 10 seconds]\n");
+    world_reset();
+
+    W.bodies[0] = make_body(0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f);
+    W.bodies[0].halfExtents = (Vector3){ 100.0f, 0.5f, 100.0f };
+    const float initial_heights[] = { 1.0f, 3.0f, 5.0f };
+    for (int i = 0; i < 3; i++)
+        W.bodies[i + 1] = make_body(0.0f, initial_heights[i], 0.0f, 0.0f, 10.0f, 0.0f);
+    W.count = 4;
+
+    const float ground_top = W.bodies[0].position.y + W.bodies[0].halfExtents.y;
+    float maximum_position_drift = 0.0f;
+    float maximum_horizontal_drift = 0.0f;
+    float maximum_ground_penetration = 0.0f;
+    float maximum_stack_penetration = 0.0f;
+
+    for (int step = 0; step < STACK_TEST_STEPS; step++)
+    {
+        Physics_Step(&W, PHYSICS_STEP);
+
+        for (int i = 0; i < 3; i++)
+        {
+            const Body *cube = &W.bodies[i + 1];
+            const float dx = cube->position.x;
+            const float dy = cube->position.y - initial_heights[i];
+            const float dz = cube->position.z;
+            const float drift = sqrtf(dx * dx + dy * dy + dz * dz);
+            const float horizontal_drift = sqrtf(dx * dx + dz * dz);
+
+            if (drift > maximum_position_drift)
+                maximum_position_drift = drift;
+            if (horizontal_drift > maximum_horizontal_drift)
+                maximum_horizontal_drift = horizontal_drift;
+
+            const float ground_clearance =
+                cube->position.y - cube->halfExtents.y - ground_top;
+            if (ground_clearance < 0.0f &&
+                -ground_clearance > maximum_ground_penetration)
+            {
+                maximum_ground_penetration = -ground_clearance;
+            }
+        }
+
+        for (int lower = 1; lower < 3; lower++)
+        {
+            const Body *bottom = &W.bodies[lower];
+            const Body *top = &W.bodies[lower + 1];
+            const float vertical_clearance =
+                top->position.y - top->halfExtents.y -
+                (bottom->position.y + bottom->halfExtents.y);
+            if (vertical_clearance < 0.0f &&
+                -vertical_clearance > maximum_stack_penetration)
+            {
+                maximum_stack_penetration = -vertical_clearance;
+            }
+        }
+    }
+
+    float maximum_final_speed = 0.0f;
+    for (int i = 1; i < 4; i++)
+    {
+        const float final_speed = Vector3Length(W.bodies[i].velocity);
+        if (final_speed > maximum_final_speed)
+            maximum_final_speed = final_speed;
+    }
+
+    NEAR("maximum ground penetration stays within limit (m)",
+         maximum_ground_penetration, 0.0f, STACK_PENETRATION_TOLERANCE);
+    NEAR("maximum stack penetration stays within limit (m)",
+         maximum_stack_penetration, 0.0f, STACK_PENETRATION_TOLERANCE);
+    NEAR("maximum position drift stays within limit (m)",
+         maximum_position_drift, 0.0f, STACK_MAX_POSITION_DRIFT);
+    NEAR("maximum horizontal drift stays within limit (m)",
+         maximum_horizontal_drift, 0.0f, STACK_MAX_HORIZONTAL_DRIFT);
+    NEAR("maximum final cube speed stays within limit (m/s)",
+         maximum_final_speed, 0.0f, STACK_MAX_FINAL_SPEED);
 }
 
 static void test_static_cases(void)
@@ -284,6 +370,7 @@ int main(void)
     test_resolve_separating();
     test_tangent_friction();
     test_global_iterative_solver();
+    test_three_cube_stack_stability();
     test_static_cases();
     test_restitution_table();
     test_ground_friction();

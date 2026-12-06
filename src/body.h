@@ -13,6 +13,14 @@ typedef struct Body {
     bool    grounded;
     Vector3 force;
     float     invMass; // 0 means immoveable (static) object
+
+    Quaternion quaternion;
+    Vector3 angularVelocity;
+    Vector3 torque;
+    Vector3 invInertia;
+    
 } Body;
+
+
 
 #endif

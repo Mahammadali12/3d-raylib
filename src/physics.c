@@ -20,23 +20,6 @@ static void Body_Step(Body *b, float dt)
 
     //Integration
     b->position = Vector3Add(b->position, Vector3Scale(b->velocity, dt));
-
-    // Ground plane: test the bottom face, not the center.
-    // float bottom = b->position.y - b->halfExtents.y;
-    // if (bottom < GROUND_Y) {
-    //     b->position.y = GROUND_Y + b->halfExtents.y; // push out of the ground
-    //     b->grounded = true;
-
-    //     if (b->velocity.y < 0.0f) {
-    //         b->velocity.y = -b->velocity.y * b->restitution;
-
-    //         // Rest threshold: without this, gravity re-feeds a micro-bounce forever.
-    //         if (fabsf(b->velocity.y) < PHYSICS_REST_EPS)
-    //             b->velocity.y = 0.0f;
-    //     }
-    // } else {
-    //     b->grounded = false;
-    // }
 }
 
 void Physics_ApplyImpulse(Body *body, Vector3 impulse)
@@ -54,42 +37,6 @@ void Physics_ApplyGravity(Body *body, float dt)
     body->velocity.y -= PHYSICS_GRAVITY * dt;
 }
 
-// void Physics_ApplyFriction(Body *body, float dt)
-// {
-//     if (body->grounded)
-//     {
-
-//         float frictionMagnitude = FRICTION_COEFFICIENT * body->mass * PHYSICS_GRAVITY;   //mu * m * g
-
-//         float vx = body->velocity.x;
-//         float vz = body->velocity.z;
-//         float speed = sqrt(vx*vx + vz*vz);
-//         if (speed < PHYSICS_EPSILON)
-//         {
-//             return;
-//         } 
-
-//         Vector3 direction = Vector3Scale((Vector3){vx,0.0f,vz},1/speed);
-//         Vector3 inverseDirection = Vector3Scale(direction,-1.0f);
-
-//         Vector3 friction = Vector3Scale(inverseDirection,frictionMagnitude); // in Newtons
-//         // friction is added as acceleration (F/m) 
-
-        
-//         if (FRICTION_COEFFICIENT * PHYSICS_GRAVITY * dt > speed)
-//         {
-//             body->velocity.x = 0;
-//             body->velocity.z = 0;
-//         }else 
-//         {
-//             body->velocity = Vector3Add(body->velocity,Vector3Scale(friction,dt/body->mass));
-//             // body->velocity.x += friction.x * dt / body->mass;
-//             // body->velocity.z += friction.z * dt / body->mass;
-//         }
-
-
-//     }
-// }
 
 void Physics_ApplyDrag(Body *body, float dt)
 {

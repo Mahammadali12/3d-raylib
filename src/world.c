@@ -1,4 +1,5 @@
 #include "world.h"
+#include <stdio.h>
 
 void World_Init(World *w)
 {
@@ -27,4 +28,24 @@ void World_Init(World *w)
         .invMass     = 0.0f,
     };
     w->count = 3;
+    World_SetInvIntertia(w);
+}
+
+
+void World_SetInvIntertia(World *w)
+{
+
+    for (int i = 0; i < w->count; i++)
+    {
+        if (w->bodies[i].mass == 0)
+        {
+            w->bodies[i].invInertia = (Vector3){0.0,0.0,0.0}; continue;
+        }
+
+        float edge = w->bodies[i].halfExtents.x*2;
+        float inertia = w->bodies[i].mass*(edge*edge + edge*edge)/12;
+        printf("%f\n",inertia);
+        
+        w->bodies[i].invInertia = (Vector3){1/inertia,1/inertia,1/inertia};
+    }
 }

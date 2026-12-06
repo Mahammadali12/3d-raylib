@@ -12,5 +12,6 @@ typedef struct World {
 
 // Also used as "reset": restores the initial state.
 void World_Init(World *w);
+void World_SetInvIntertia(World *w);
 
 #endif
