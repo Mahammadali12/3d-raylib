@@ -52,6 +52,7 @@ void App_Update(App *app, float dt)
     app->world.bodies[0].force = Vector3Scale(pushDirection,1500);
     
     app->world.bodies[0].quaternion = QuaternionMultiply(app->world.bodies[0].quaternion,rotate_quaternion);
+    app->world.bodies[0].quaternion = QuaternionNormalize(app->world.bodies[0].quaternion);
 
     // Fixed-timestep physics: consume real time in constant-size steps.
     app->physicsAccumulator += Clamp(dt, 0.0f, MAX_FRAME_TIME);

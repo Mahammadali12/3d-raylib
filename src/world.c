@@ -32,6 +32,9 @@ void World_Init(World *w)
         .restitution = 0.6f,
         .mass        = 0.0f,
         .invMass     = 0.0f,
+        .angularVelocity = { 0.0f, 0.0f, 0.0f },
+        .quaternion  = { 0.0f, 0.0f, 0.0f, 1.0f },
+        .torque      = { 0.0f, 0.0f, 0.0f }, 
     };
     w->count = 3;
     World_SetInvIntertia(w);
