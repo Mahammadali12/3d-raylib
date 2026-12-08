@@ -10,7 +10,7 @@ void FlyCamera_Init(FlyCamera *fc, Vector3 position, float yaw, float pitch)
 {
     fc->yaw              = yaw;
     fc->pitch            = pitch;
-    fc->moveSpeed        = 15.0f;
+    fc->moveSpeed        = 10.0f;
     fc->mouseSensitivity = 0.001f;
 
     fc->camera.position   = position;

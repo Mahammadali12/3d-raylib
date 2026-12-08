@@ -6,54 +6,63 @@
 #include <raymath.h>
 #include <stdio.h>
 
+int i;
 static void Debug_CheckProjectionAxes(Body *a, Body *b, Vector3 t)
 {
     const Matrix rotatedA = QuaternionToMatrix(a->quaternion);
     const Matrix rotatedB = QuaternionToMatrix(b->quaternion);
-    const Vector3 axes[6] = {
-        { rotatedA.m0, rotatedA.m4, rotatedA.m8 },// A_x
-        { rotatedA.m1, rotatedA.m5, rotatedA.m9 },// A_y
-        { rotatedA.m2, rotatedA.m6, rotatedA.m10 }, // A_z
-        { rotatedB.m0, rotatedB.m4, rotatedB.m8 },// B_x
-        { rotatedB.m1, rotatedB.m5, rotatedB.m9 },// B_y
-        { rotatedB.m2, rotatedB.m6, rotatedB.m10 } // B_z
+    const Vector3 aAxes[3] = {
+        { rotatedA.m0, rotatedA.m4, rotatedA.m8 },
+        { rotatedA.m1, rotatedA.m5, rotatedA.m9 },
+        { rotatedA.m2, rotatedA.m6, rotatedA.m10 }
     };
+    const Vector3 bAxes[3] = {
+        { rotatedB.m0, rotatedB.m4, rotatedB.m8 },
+        { rotatedB.m1, rotatedB.m5, rotatedB.m9 },
+        { rotatedB.m2, rotatedB.m6, rotatedB.m10 }
+    };
+    Vector3 axes[15] = {
+        aAxes[0], aAxes[1], aAxes[2],
+        bAxes[0], bAxes[1], bAxes[2]
+    };
+    int axisCount = 6;
 
-    int count = 0;
-    for (int axisIndex = 0; axisIndex < 6; axisIndex++)
+    for (int aIndex = 0; aIndex < 3; aIndex++)
+    {
+        for (int bIndex = 0; bIndex < 3; bIndex++)
+        {
+            const Vector3 crossAxis = Vector3CrossProduct(aAxes[aIndex], bAxes[bIndex]);
+            if (Vector3LengthSqr(crossAxis) > 1e-6f)
+                axes[axisCount++] = crossAxis;
+        }
+    }
+
+    int overlapsOnAllAxes = 1;
+    for (int axisIndex = 0; axisIndex < axisCount; axisIndex++)
     {
         const Vector3 L = axes[axisIndex];
         const float radiusA =
-            a->halfExtents.x * fabsf(Vector3DotProduct(axes[0], L)) +
-            a->halfExtents.y * fabsf(Vector3DotProduct(axes[1], L)) +
-            a->halfExtents.z * fabsf(Vector3DotProduct(axes[2], L));
+            a->halfExtents.x * fabsf(Vector3DotProduct(aAxes[0], L)) +
+            a->halfExtents.y * fabsf(Vector3DotProduct(aAxes[1], L)) +
+            a->halfExtents.z * fabsf(Vector3DotProduct(aAxes[2], L));
 
         const float radiusB =
-            b->halfExtents.x * fabsf(Vector3DotProduct(axes[3], L)) +
-            b->halfExtents.y * fabsf(Vector3DotProduct(axes[4], L)) +
-            b->halfExtents.z * fabsf(Vector3DotProduct(axes[5], L));
+            b->halfExtents.x * fabsf(Vector3DotProduct(bAxes[0], L)) +
+            b->halfExtents.y * fabsf(Vector3DotProduct(bAxes[1], L)) +
+            b->halfExtents.z * fabsf(Vector3DotProduct(bAxes[2], L));
 
         const float projectedDistance = fabsf(Vector3DotProduct(t, L));
 
-        if (projectedDistance < radiusA + radiusB &&
-            a->invMass != 0 &&
-            b->invMass != 0)
-        {
-            printf("r_A %f\n", radiusA);
-            printf("r_B %f\n", radiusB);
+        if (projectedDistance > radiusA + radiusB)
+            overlapsOnAllAxes = 0;
+    }
 
-            Debug_PrintVector3("A", a->position);
-            Debug_PrintVector3("B", b->position);
-            Debug_PrintVector3("T", t);
-            printf("PR_Ditance: %f\n",projectedDistance);
-            // printf("This axes are matching %d  %d\n", i++,axisIndex);
-            count++;
-        }else{
-            count = 0;
-        }
-        printf("count: %d\n",count);
-        if (count == 6)
-            printf("The axes are matching\n");
+    if (overlapsOnAllAxes && a->invMass != 0 && b->invMass != 0)
+    {
+        Debug_PrintVector3("A", a->position);
+        Debug_PrintVector3("B", b->position);
+        Debug_PrintVector3("T", t);
+        printf("The boxes overlap on all %d SAT axes %d\n", axisCount,i++);
     }
 }
 
