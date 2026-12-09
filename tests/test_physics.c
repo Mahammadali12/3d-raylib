@@ -112,6 +112,15 @@ static void test_detection(void)
          m.contacts[0].contactPoint.x, -0.5f, 1e-5f);
     NEAR("large ground contact point lies on its top face",
          m.contacts[0].contactPoint.y, 0.0f, 1e-5f);
+
+    Body baseBox = make_body(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    Body rotatedBox = make_body(0.0f, 2.5f, 0.0f, 0.0f, 1.0f, 0.0f);
+    rotatedBox.halfExtents = (Vector3){ 2.0f, 0.2f, 0.2f };
+    rotatedBox.quaternion = (Quaternion){ 0.0f, 0.0f, 0.70710678f, 0.70710678f };
+    m = Collision_Overlap(&baseBox, &rotatedBox);
+    CHECK("SAT uses the second box's rotated axes", m.contactCount == 1);
+    NEAR("rotated second box is detected on the vertical axis",
+         fabsf(m.contacts[0].normal.y), 1.0f, 1e-5f);
 }
 
 static void test_resolve_approaching(void)

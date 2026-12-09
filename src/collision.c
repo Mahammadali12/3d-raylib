@@ -155,15 +155,27 @@ CollisionManifold Collision_Overlap(Body *a, Body *b)
     // Debug_CheckProjectionAxes(a, b, t);
     const Matrix rotatedA = QuaternionToMatrix(a->quaternion);
     const Matrix rotatedB = QuaternionToMatrix(b->quaternion);
+
+    // const Vector3 aAxes[3] = {
+    //     { rotatedA.m0, rotatedA.m4, rotatedA.m8 },
+    //     { rotatedA.m1, rotatedA.m5, rotatedA.m9 },
+    //     { rotatedA.m2, rotatedA.m6, rotatedA.m10 }
+    // };
+    // const Vector3 bAxes[3] = {
+    //     { rotatedB.m0, rotatedB.m4, rotatedB.m8 },
+    //     { rotatedB.m1, rotatedB.m5, rotatedB.m9 },
+    //     { rotatedB.m2, rotatedB.m6, rotatedB.m10 }
+    // };
+
     const Vector3 aAxes[3] = {
-        { rotatedA.m0, rotatedA.m4, rotatedA.m8 },
-        { rotatedA.m1, rotatedA.m5, rotatedA.m9 },
-        { rotatedA.m2, rotatedA.m6, rotatedA.m10 }
+        { rotatedA.m0, rotatedA.m1, rotatedA.m2 },
+        { rotatedA.m4, rotatedA.m5, rotatedA.m6 },
+        { rotatedA.m8, rotatedA.m9, rotatedA.m10 }
     };
     const Vector3 bAxes[3] = {
-        { rotatedB.m0, rotatedB.m4, rotatedB.m8 },
-        { rotatedB.m1, rotatedB.m5, rotatedB.m9 },
-        { rotatedB.m2, rotatedB.m6, rotatedB.m10 }
+        { rotatedB.m0, rotatedB.m1, rotatedB.m2 },
+        { rotatedB.m4, rotatedB.m5, rotatedB.m6 },
+        { rotatedB.m8, rotatedB.m9, rotatedB.m10 }
     };
     Vector3 axes[15] = {
         aAxes[0], aAxes[1], aAxes[2],
