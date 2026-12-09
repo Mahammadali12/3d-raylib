@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <raymath.h>
+#include "debug_print.h"
 
 #define GROUND_Y 0.0f
 #define SOLVER_ITERATIONS 8
@@ -52,7 +53,8 @@ static void Body_Step(Body *b, float dt)
     b->quaternion = QuaternionNormalize(QuaternionAdd(b->quaternion,QuaternionScale(q_prime,dt)));
 
     // printf(" quarterion %f %f %f %f\n",b->quaternion.w,b->quaternion.x,b->quaternion.y,b->quaternion.z);
-    
+    if(b->invMass != 0)
+    Debug_PrintVector3("OBJ",b->position);
     
 }
 

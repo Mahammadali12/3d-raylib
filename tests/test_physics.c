@@ -56,6 +56,7 @@ static Body make_body(float x, float y, float z, float vx, float mass, float res
     b.mass        = mass;
     b.invMass     = mass > 0.0f ? 1.0f / mass : 0.0f;
     b.restitution = restitution;
+    b.quaternion  = (Quaternion){ 0.0f, 0.0f, 0.0f, 1.0f };
     return b;
 }
 
@@ -102,6 +103,15 @@ static void test_detection(void)
     m = Collision_Overlap(&a, &e1);
     NEAR("side by side: picks x axis (smallest), not y/z", fabsf(m.contacts[0].normal.x), 1.0f, 1e-5f);
     NEAR("side by side: depth", m.contacts[0].penetration, 0.1f, 1e-4f);
+
+    Body cube = make_body(-1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    Body ground = make_body(0.0f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f);
+    ground.halfExtents = (Vector3){ 100.0f, 0.5f, 100.0f };
+    m = Collision_Overlap(&cube, &ground);
+    NEAR("large ground contact point stays near the touching cube",
+         m.contacts[0].contactPoint.x, -0.5f, 1e-5f);
+    NEAR("large ground contact point lies on its top face",
+         m.contacts[0].contactPoint.y, 0.0f, 1e-5f);
 }
 
 static void test_resolve_approaching(void)
@@ -145,6 +155,89 @@ static void test_tangent_friction(void)
     NEAR("normal response remains active with tangential velocity", a.velocity.x, 0.4f, 1e-3f);
     NEAR("friction reduces relative tangent speed", a.velocity.y, 1.0f, 1e-3f);
     NEAR("friction impulse is accumulated", m.contacts[0].accumulatedTangentImpulse, -1.0f, 1e-3f);
+}
+
+static void test_effective_mass_normal_impulse(void)
+{
+    printf("\n[normal impulse: rotational effective mass]\n");
+    Body a = make_body(-0.75f, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f);
+    Body b = make_body(0.75f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    a.invInertia = (Vector3){ 1.0f, 1.0f, 1.0f };
+    b.invInertia = (Vector3){ 1.0f, 1.0f, 1.0f };
+
+    CollisionManifold m = { 0 };
+    m.a = &a;
+    m.b = &b;
+    m.contactCount = 1;
+    m.contacts[0].normal = (Vector3){ 1.0f, 0.0f, 0.0f };
+    m.contacts[0].contactPoint = (Vector3){ 0.0f, 1.0f, 0.0f };
+
+    Collision_Solve(&m);
+
+    NEAR("normal impulse uses translational plus rotational K",
+         m.contacts[0].accumulatedNormalImpulse, 1.0f, 1e-4f);
+    NEAR("off-center impact creates angular velocity on A", a.angularVelocity.z, 1.0f, 1e-4f);
+    NEAR("off-center impact creates angular velocity on B", b.angularVelocity.z, -1.0f, 1e-4f);
+    const Vector3 relative_contact_velocity = Vector3Subtract(
+        Vector3Add(
+            b.velocity,
+            Vector3CrossProduct(
+                b.angularVelocity,
+                Vector3Subtract(m.contacts[0].contactPoint, b.position))),
+        Vector3Add(
+            a.velocity,
+            Vector3CrossProduct(
+                a.angularVelocity,
+                Vector3Subtract(m.contacts[0].contactPoint, a.position))));
+    NEAR("normal response leaves equal contact-point velocities",
+         relative_contact_velocity.x, 0.0f, 1e-4f);
+}
+
+static void test_effective_mass_friction_impulse(void)
+{
+    printf("\n[friction impulse: rotational effective mass]\n");
+    Body a = make_body(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    Body b = make_body(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+    a.velocity.y = 2.0f;
+    a.invInertia = (Vector3){ 1.0f, 1.0f, 1.0f };
+    b.invInertia = (Vector3){ 1.0f, 1.0f, 1.0f };
+
+    CollisionManifold m = { 0 };
+    m.a = &a;
+    m.b = &b;
+    m.contactCount = 1;
+    m.contacts[0].normal = (Vector3){ 1.0f, 0.0f, 0.0f };
+    m.contacts[0].contactPoint = (Vector3){ 0.0f, 0.0f, 1.0f };
+    m.contacts[0].accumulatedNormalImpulse = 10.0f;
+
+    Collision_Solve(&m);
+
+    NEAR("friction impulse uses tangent effective mass",
+         m.contacts[0].accumulatedTangentImpulse, -0.5f, 1e-4f);
+    NEAR("friction updates A linear velocity", a.velocity.y, 1.5f, 1e-4f);
+    NEAR("friction updates B linear velocity", b.velocity.y, 0.5f, 1e-4f);
+}
+
+static void test_effective_mass_rotated_inertia(void)
+{
+    printf("\n[normal impulse: world-space inverse inertia]\n");
+    Body a = make_body(0.0f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f);
+    Body b = make_body(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    a.quaternion = (Quaternion){ 0.0f, 0.0f, 0.70710678f, 0.70710678f };
+    a.invInertia = (Vector3){ 1.0f, 2.0f, 3.0f };
+
+    CollisionManifold m = { 0 };
+    m.a = &a;
+    m.b = &b;
+    m.contactCount = 1;
+    m.contacts[0].normal = (Vector3){ 1.0f, 0.0f, 0.0f };
+    m.contacts[0].contactPoint = (Vector3){ 0.0f, 0.0f, 1.0f };
+
+    Collision_Solve(&m);
+
+    NEAR("rotated inertia contributes in world coordinates",
+         m.contacts[0].accumulatedNormalImpulse, 1.0f, 1e-4f);
+    NEAR("rotated inertia updates the expected angular axis", a.angularVelocity.y, -1.0f, 1e-4f);
 }
 
 static void test_global_iterative_solver(void)
@@ -369,6 +462,9 @@ int main(void)
     test_resolve_approaching();
     test_resolve_separating();
     test_tangent_friction();
+    test_effective_mass_normal_impulse();
+    test_effective_mass_friction_impulse();
+    test_effective_mass_rotated_inertia();
     test_global_iterative_solver();
     test_three_cube_stack_stability();
     test_static_cases();

@@ -32,7 +32,6 @@ CollisionManifold Collision_Overlap(Body *a, Body *b);
 void Collision_CorrectPosition(CollisionManifold *manifold);
 void Collision_Solve(CollisionManifold *manifold);
 void Collision_Resolve(CollisionManifold *manifold);
-static Vector3 GetSupportCorner(Vector3 center, const Vector3 axes[3], Vector3 halfExtents, Vector3 dir);
 
 
 #endif

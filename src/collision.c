@@ -88,17 +88,57 @@
 
 
 
-static Vector3 GetSupportCorner(Vector3 center, const Vector3 axes[3], Vector3 halfExtents, Vector3 dir)
+static Vector3 ApplyWorldInverseInertia(const Body *body, Vector3 vector)
 {
-    const float sx = (Vector3DotProduct(dir, axes[0]) >= 0.0f) ? 1.0f : -1.0f;
-    const float sy = (Vector3DotProduct(dir, axes[1]) >= 0.0f) ? 1.0f : -1.0f;
-    const float sz = (Vector3DotProduct(dir, axes[2]) >= 0.0f) ? 1.0f : -1.0f;
+    const Matrix rotation = QuaternionToMatrix(body->quaternion);
+    const Matrix inverse_rotation = MatrixTranspose(rotation);
+    const Matrix inverse_inertia_local = {
+        body->invInertia.x, 0, 0, 0,
+        0, body->invInertia.y, 0, 0,
+        0, 0, body->invInertia.z, 0,
+        0, 0, 0, 1
+    };
+    const Matrix inverse_inertia_world =
+        MatrixMultiply(MatrixMultiply(rotation, inverse_inertia_local), inverse_rotation);
 
-    Vector3 corner = center;
-    corner = Vector3Add(corner, Vector3Scale(axes[0], sx * halfExtents.x));
-    corner = Vector3Add(corner, Vector3Scale(axes[1], sy * halfExtents.y));
-    corner = Vector3Add(corner, Vector3Scale(axes[2], sz * halfExtents.z));
-    return corner;
+    return Vector3Transform(vector, inverse_inertia_world);
+}
+
+static float EffectiveMassDenominator(
+    const Body *a,
+    const Body *b,
+    const Contact *contact,
+    Vector3 direction)
+{
+    const Vector3 r_a = Vector3Subtract(contact->contactPoint, a->position);
+    const Vector3 r_b = Vector3Subtract(contact->contactPoint, b->position);
+    const Vector3 angular_a = ApplyWorldInverseInertia(
+        a,
+        Vector3CrossProduct(r_a, direction));
+    const Vector3 angular_b = ApplyWorldInverseInertia(
+        b,
+        Vector3CrossProduct(r_b, direction));
+
+    return a->invMass + b->invMass +
+        Vector3DotProduct(direction, Vector3CrossProduct(angular_a, r_a)) +
+        Vector3DotProduct(direction, Vector3CrossProduct(angular_b, r_b));
+}
+
+static Vector3 RelativeVelocityAtContact(
+    const Body *a,
+    const Body *b,
+    const Contact *contact)
+{
+    const Vector3 r_a = Vector3Subtract(contact->contactPoint, a->position);
+    const Vector3 r_b = Vector3Subtract(contact->contactPoint, b->position);
+    const Vector3 velocity_a = Vector3Add(
+        a->velocity,
+        Vector3CrossProduct(a->angularVelocity, r_a));
+    const Vector3 velocity_b = Vector3Add(
+        b->velocity,
+        Vector3CrossProduct(b->angularVelocity, r_b));
+
+    return Vector3Subtract(velocity_b, velocity_a);
 }
 
 
@@ -146,7 +186,6 @@ CollisionManifold Collision_Overlap(Body *a, Body *b)
 
     float minPenetration = 99999999.9f;
     Vector3 bestAxis = {0};
-    int bestAxisIndex = -1;
 
     // int overlapsOnAllAxes = 1;
     for (int axisIndex = 0; axisIndex < axisCount; axisIndex++)
@@ -174,7 +213,6 @@ CollisionManifold Collision_Overlap(Body *a, Body *b)
         {
             minPenetration = overlap;
             bestAxis = L;
-            bestAxisIndex = axisIndex;
         }
         
         // Orient direction consistently from Body A -> Body B
@@ -184,36 +222,30 @@ CollisionManifold Collision_Overlap(Body *a, Body *b)
         }
     }
 
-    // const float sx = (Vector3DotProduct(bestAxis, aAxes[0]) >= 0.0f) ? 1.0f : -1.0f;
-    // const float sy = (Vector3DotProduct(bestAxis, aAxes[1]) >= 0.0f) ? 1.0f : -1.0f;
-    // const float sz = (Vector3DotProduct(bestAxis, aAxes[2]) >= 0.0f) ? 1.0f : -1.0f;
+    const float radiusA =
+        a->halfExtents.x * fabsf(Vector3DotProduct(aAxes[0], bestAxis)) +
+        a->halfExtents.y * fabsf(Vector3DotProduct(aAxes[1], bestAxis)) +
+        a->halfExtents.z * fabsf(Vector3DotProduct(aAxes[2], bestAxis));
+    const float radiusB =
+        b->halfExtents.x * fabsf(Vector3DotProduct(bAxes[0], bestAxis)) +
+        b->halfExtents.y * fabsf(Vector3DotProduct(bAxes[1], bestAxis)) +
+        b->halfExtents.z * fabsf(Vector3DotProduct(bAxes[2], bestAxis));
+    Contact *contact = &manifold.contacts[0];
+    const Vector3 surfaceA = Vector3Add(a->position, Vector3Scale(bestAxis, radiusA));
+    const Vector3 surfaceB = Vector3Subtract(b->position, Vector3Scale(bestAxis, radiusB));
 
-    // Vector3 corner = manifold.a->position;
-    // corner = Vector3Add(corner, Vector3Scale(axes[0], sx * manifold.a->halfExtents.x));
-    // corner = Vector3Add(corner, Vector3Scale(axes[1], sy * manifold.a->halfExtents.y));
-    // corner = Vector3Add(corner, Vector3Scale(axes[2], sz * manifold.a->halfExtents.z));
+    contact->normal = bestAxis;
+    contact->penetration = minPenetration;
+    contact->contactPoint = Vector3Scale(Vector3Add(surfaceA, surfaceB), 0.5f);
 
-    Vector3 corner;
-
-    if (bestAxisIndex < 3) {
-        // Face on A won -> deepest corner on B in direction -normal
-        corner = GetSupportCorner(b->position, bAxes, b->halfExtents, Vector3Negate(bestAxis));
-        manifold.contacts[0].contactPoint = corner;
-    } else if (bestAxisIndex < 6) {
-        // Face on B won -> deepest corner on A in direction +normal
-        corner = GetSupportCorner(a->position, aAxes, a->halfExtents, bestAxis);
-        manifold.contacts[0].contactPoint = corner;
+    const float velocityAlongNormal =
+        Vector3DotProduct(RelativeVelocityAtContact(a, b, contact), bestAxis);
+    if (velocityAlongNormal < -RESTITUTION_VELOCITY_THRESHOLD)
+    {
+        const float restitution = fminf(fmaxf(fminf(a->restitution, b->restitution), 0.0f), 1.0f);
+        contact->restitutionVelocity = -restitution * velocityAlongNormal;
     }
 
-    // if(manifold.a->invMass != 0 && manifold.b->invMass != 0)
-    // Debug_PrintVector3("TOUCHING",corner);
-
-
-
-
-
-    manifold.contacts[0].normal = bestAxis;
-    manifold.contacts[0].penetration = minPenetration;
     manifold.contactCount = 1;
     return manifold;
 
@@ -340,17 +372,17 @@ static void ApplyImpulse(Body *a, Body *b, Vector3 direction, float magnitude, V
     a->velocity = Vector3Subtract(a->velocity, Vector3Scale(impulse, a->invMass));
     b->velocity = Vector3Add(b->velocity, Vector3Scale(impulse, b->invMass));
 
-    Vector3 r_a = Vector3Subtract(contact,a->position);
-    Vector3 r_b = Vector3Subtract(contact,b->position);
+    const Vector3 r_a = Vector3Subtract(contact, a->position);
+    const Vector3 r_b = Vector3Subtract(contact, b->position);
 
     a->angularVelocity = Vector3Subtract(
         a->angularVelocity,
-        Vector3Multiply(a->invInertia,Vector3CrossProduct(r_a,impulse))
+        ApplyWorldInverseInertia(a, Vector3CrossProduct(r_a, impulse))
     );
 
     b->angularVelocity = Vector3Add(
         b->angularVelocity,
-        Vector3Multiply(b->invInertia,Vector3CrossProduct(r_b,impulse))
+        ApplyWorldInverseInertia(b, Vector3CrossProduct(r_b, impulse))
     );
 }
 
@@ -373,16 +405,17 @@ void Collision_Solve(CollisionManifold *manifold)
     for (int i = 0; i < manifold->contactCount; i++)
     {
         Contact *contact = &manifold->contacts[i];
-        Vector3 velocity_contact_A = Vector3Add(a->velocity,Vector3CrossProduct(a->angularVelocity,contact->contactPoint));
-        Vector3 velocity_contact_B = Vector3Add(b->velocity,Vector3CrossProduct(b->angularVelocity,contact->contactPoint));
-
-        // Vector3 relative_velocity = Vector3Subtract(b->velocity, a->velocity);
-        Vector3 relative_velocity = Vector3Subtract(velocity_contact_B, velocity_contact_A);
+        Vector3 relative_velocity = RelativeVelocityAtContact(a, b, contact);
         float velocity_along_normal =
             Vector3DotProduct(relative_velocity, contact->normal);
 
+        const float normal_effective_mass =
+            EffectiveMassDenominator(a, b, contact, contact->normal);
+        if (!(normal_effective_mass > 0.0f))
+            continue;
+
         const float normal_impulse_delta =
-            (contact->restitutionVelocity - velocity_along_normal) / inverse_mass_sum;
+            (contact->restitutionVelocity - velocity_along_normal) / normal_effective_mass;
 
         const float previous_normal_impulse = contact->accumulatedNormalImpulse;
 
@@ -397,7 +430,7 @@ void Collision_Solve(CollisionManifold *manifold)
             contact->contactPoint
         );
 
-        // relative_velocity = Vector3Subtract(b->velocity, a->velocity);
+        relative_velocity = RelativeVelocityAtContact(a, b, contact);
         velocity_along_normal = Vector3DotProduct(relative_velocity, contact->normal);
         const Vector3 tangent_velocity = Vector3Subtract(
             relative_velocity,
@@ -409,13 +442,18 @@ void Collision_Solve(CollisionManifold *manifold)
         if (tangent_speed > 1e-6f)
         {
             const Vector3 tangent_direction = Vector3Scale(tangent_velocity, 1.0f / tangent_speed);
-            const float tangent_impulse_delta =
-                -Vector3DotProduct(relative_velocity, tangent_direction) / inverse_mass_sum;
-            const float maximum_friction =
-                FRICTION_COEFFICIENT * contact->accumulatedNormalImpulse;
-            tangent_impulse = fminf(
-                fmaxf(previous_tangent_impulse + tangent_impulse_delta, -maximum_friction),
-                maximum_friction);
+            const float tangent_effective_mass =
+                EffectiveMassDenominator(a, b, contact, tangent_direction);
+            if (tangent_effective_mass > 0.0f)
+            {
+                const float tangent_impulse_delta =
+                    -Vector3DotProduct(relative_velocity, tangent_direction) / tangent_effective_mass;
+                const float maximum_friction =
+                    FRICTION_COEFFICIENT * contact->accumulatedNormalImpulse;
+                tangent_impulse = fminf(
+                    fmaxf(previous_tangent_impulse + tangent_impulse_delta, -maximum_friction),
+                    maximum_friction);
+            }
         }
 
         contact->accumulatedTangentImpulse = tangent_impulse;
